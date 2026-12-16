@@ -4,7 +4,7 @@
    - Las clases y las librerías externas no se guardan aquí: la lista se respalda en el navegador
      y los PDFs se piden a la nube. */
 
-const CACHE_NAME = 'proverbios-4toa-v12';
+const CACHE_NAME = 'proverbios-4toa-v13';
 const APP_SHELL = [
   './',
   './index.html',
