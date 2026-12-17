@@ -338,13 +338,19 @@ window.compartirClase = async function(index) {
   window.open(`https://wa.me/?text=${encodeURIComponent('📚 ' + titulo + '\n' + link)}`, '_blank');
 };
 
+// Respaldos viejos pueden traer mi=9 (Moral) o mi=10 (Biología).
+const normalizarRespaldo = docs => docs.map(d => ({
+  ...d,
+  mi: d.mi === 9 ? 4 : d.mi === 10 ? 3 : d.mi
+}));
+
 // Cargar Clases con Respaldo Offline (solo metadatos: rápido sin importar cuántas clases haya)
 async function cargar() {
   // Pinta al instante lo último que se vio; la nube actualiza después.
   const respaldoInicial = localStorage.getItem('4toa_docs_backup');
   if (respaldoInicial && !loaded) {
     try {
-      DOCS = JSON.parse(respaldoInicial);
+      DOCS = normalizarRespaldo(JSON.parse(respaldoInicial));
       loaded = true;
       renderGrid();
       actualizarTareasChip();
@@ -364,7 +370,7 @@ async function cargar() {
   } catch (e) {
     const backup = localStorage.getItem('4toa_docs_backup');
     if (backup) {
-      DOCS = JSON.parse(backup);
+      DOCS = normalizarRespaldo(JSON.parse(backup));
       toast('⚡ Modo Offline: Mostrando clases guardadas (ábrelas con internet)');
     } else {
       toast('⚠️ Modo Offline: Conéctate una vez para sincronizar');
