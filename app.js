@@ -184,8 +184,10 @@ const M = [
   { n: 'Educación Física', c: '#4285f4' },
   { n: 'Formación Humana', c: '#26c6da' },
   { n: 'Lengua Española', c: '#a142f4' },
-  { n: 'Moral y Cívica', c: '#34a853' },
-  { n: 'Biología', c: '#7cb342' },
+  // Posiciones 9 y 10 conservadas por compatibilidad con clases antiguas.
+  // Ya no se muestran: sus clases van a Ciencias Sociales / Naturales.
+  { n: 'Ciencias Sociales', c: '#34a853', oculta: true }, // antes: Moral y Cívica
+  { n: 'Ciencias Naturales', c: '#e8554e', oculta: true }, // antes: Biología
   { n: 'Opt. Lengua Española', c: '#e8554e' },
   { n: 'Opt. de Sociales', c: '#26c6da' }
 ];
@@ -377,6 +379,7 @@ async function cargar() {
 // Renderizar tarjetas de materias
 function renderGrid() {
   $('grid').innerHTML = loaded ? M.map((m, i) => {
+    if (m.oculta) return '';
     const list = DOCS.filter(x => x.mi == i);
     const md = list.length ? 'Modificado ' + fdate(Math.max(...list.map(x => x.ts || 0))) : 'Sin clases aún';
     return `
@@ -570,7 +573,7 @@ $('cerrar-modal').onclick = () => {
 };
 
 // Panel de Administración
-$('aMat').innerHTML = M.map((m, i) => `<option value="${i}">${m.n}</option>`).join('');
+$('aMat').innerHTML = M.map((m, i) => m.oculta ? '' : `<option value="${i}">${m.n}</option>`).join('');
 
 /* ---------- Acceso al panel: teclado de PIN dibujado en pantalla ---------- */
 const PIN_HASH = '934124f34dbfe053431d2f10a60a3e0b8c99824d80c110b4bdd7620ebf011d79';
@@ -856,7 +859,7 @@ $('aiRunBtn').onclick = async () => {
   btn.querySelector('span').textContent = '✨ Organizar con IA';
 };
 
-$('aiMat').innerHTML = M.map((m, i) => `<option value="${i}">${m.n}</option>`).join('');
+$('aiMat').innerHTML = M.map((m, i) => m.oculta ? '' : `<option value="${i}">${m.n}</option>`).join('');
 
 $('aiPublishBtn').onclick = async () => {
   const mi = +$('aiMat').value;

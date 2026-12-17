@@ -1,10 +1,10 @@
-/* Los Proverbios 4toA — service worker (v11)
+/* Los Proverbios 4toA — service worker (v12)
    - Archivos de la app (HTML, CSS, JS, imágenes, plantillas): se sirven desde caché al instante
      y se actualizan en segundo plano (stale-while-revalidate).
    - Las clases y las librerías externas no se guardan aquí: la lista se respalda en el navegador
      y los PDFs se piden a la nube. */
 
-const CACHE_NAME = 'proverbios-4toa-v13';
+const CACHE_NAME = 'proverbios-4toa-v14';
 const APP_SHELL = [
   './',
   './index.html',
