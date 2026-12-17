@@ -37,8 +37,8 @@ function cargarScript(src) {
 let _pdfjsListo = null;
 function asegurarPdfJs() {
   if (!_pdfjsListo) {
-    _pdfjsListo = cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js')
-      .then(() => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; });
+    _pdfjsListo = cargarScript('./vendor/pdfjs/pdf.min.js')
+      .then(() => { pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdfjs/pdf.worker.min.js'; });
   }
   return _pdfjsListo;
 }
@@ -244,16 +244,98 @@ function getUint8ArrayFromBase64(base64) {
   return bytes;
 }
 
-// Obtiene (y cachea en memoria) los bytes del PDF de una clase, solo cuando hace falta
+/* ============================================================
+   CLASES SIN INTERNET
+   Los PDFs ya vistos (o precargados) se guardan en Cache Storage.
+   Así, si se cae la conexión en la escuela, la clase sigue abriendo.
+   ============================================================ */
+const PDF_CACHE = 'clases-pdf-offline-v1';
+const PDF_PRESUPUESTO_MAX = 300 * 1024 * 1024; // 300 MB como máximo
+
+async function pdfEnCache(url) {
+  if (!('caches' in window)) return null;
+  try {
+    const cache = await caches.open(PDF_CACHE);
+    return await cache.match(url);
+  } catch (_) { return null; }
+}
+
+async function guardarPdfEnCache(url, response) {
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open(PDF_CACHE);
+    await cache.put(url, response);
+  } catch (e) {
+    console.log('No se pudo guardar la clase para offline', e);
+  }
+}
+
+// Obtiene (y cachea en memoria y en disco) los bytes del PDF de una clase
 async function obtenerBytesDeClase(index) {
   const d = DOCS[index];
   if (!d) return null;
   if (d._bytes) return d._bytes;
-  const res = await fetch(sbUrlPublica(d.pdf_path));
+  const url = sbUrlPublica(d.pdf_path);
+
+  const guardado = await pdfEnCache(url);
+  if (guardado) {
+    d._bytes = new Uint8Array(await guardado.arrayBuffer());
+    return d._bytes;
+  }
+
+  const res = await fetch(url);
   if (!res.ok) throw new Error('No se encontró el archivo de esta clase');
+  await guardarPdfEnCache(url, res.clone());
   d._bytes = new Uint8Array(await res.arrayBuffer());
   return d._bytes;
 }
+
+let _precargaOfflineHecha = false;
+async function precargarClasesOffline() {
+  if (_precargaOfflineHecha || !navigator.onLine || !('caches' in window)) return;
+  const conexion = navigator.connection;
+  if (conexion && (conexion.saveData || /(^|-)2g$/.test(conexion.effectiveType || ''))) return;
+  _precargaOfflineHecha = true;
+
+  let presupuesto = PDF_PRESUPUESTO_MAX;
+  try {
+    const est = await navigator.storage.estimate();
+    if (est.quota) {
+      const libre = est.quota - (est.usage || 0);
+      presupuesto = Math.min(PDF_PRESUPUESTO_MAX, Math.max(50 * 1024 * 1024, libre * 0.5));
+    }
+  } catch (_) {}
+
+  const cache = await caches.open(PDF_CACHE);
+  let usado = 0;
+  for (const d of DOCS) {
+    if (!navigator.onLine || usado >= presupuesto) break;
+    if (!d.pdf_path) continue;
+    const url = sbUrlPublica(d.pdf_path);
+    try {
+      if (await cache.match(url)) continue;
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const buf = await res.arrayBuffer();
+      if (usado + buf.byteLength > presupuesto) break;
+      usado += buf.byteLength;
+      await cache.put(url, new Response(buf, { headers: { 'Content-Type': 'application/pdf' } }));
+    } catch (_) {
+      break; // sin internet o error: se reintenta en la próxima visita
+    }
+  }
+  console.log(`Clases guardadas para offline: ${(usado / 1024 / 1024).toFixed(1)} MB`);
+}
+
+// Precarga en segundo plano, sin estorbar la navegación.
+function programarPrecargaOffline() {
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(() => precargarClasesOffline(), { timeout: 5000 });
+  } else {
+    setTimeout(precargarClasesOffline, 3000);
+  }
+}
+window.addEventListener('online', programarPrecargaOffline);
 
 // Visualizador universal de PDF usando Canvas
 window.verPDF = async function(index) {
@@ -294,7 +376,10 @@ window.verPDF = async function(index) {
       container.appendChild(canvas);
     }
   } catch (e) {
-    container.innerHTML = '<div class="pdf-loading" style="color:#ff6b6b;">Error al cargar el PDF. Prueba descargándolo.</div>';
+    const sinRed = !navigator.onLine;
+    container.innerHTML = sinRed
+      ? '<div class="pdf-loading" style="color:#ff6b6b;">Esta clase no está guardada para abrir sin internet. Conéctate una vez y vuelve a abrirla.</div>'
+      : '<div class="pdf-loading" style="color:#ff6b6b;">Error al cargar el PDF. Prueba descargándolo.</div>';
   }
 };
 
@@ -380,6 +465,7 @@ async function cargar() {
   renderGrid();
   actualizarTareasChip();
   cargarDocumentos();
+  programarPrecargaOffline();
 }
 
 // Renderizar tarjetas de materias

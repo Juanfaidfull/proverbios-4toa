@@ -1,10 +1,11 @@
-/* Los Proverbios 4toA — service worker (v12)
+/* Los Proverbios 4toA — service worker (v13)
    - Archivos de la app (HTML, CSS, JS, imágenes, plantillas): se sirven desde caché al instante
      y se actualizan en segundo plano (stale-while-revalidate).
    - Las clases y las librerías externas no se guardan aquí: la lista se respalda en el navegador
      y los PDFs se piden a la nube. */
 
-const CACHE_NAME = 'proverbios-4toa-v14';
+const CACHE_NAME = 'proverbios-4toa-v15';
+const PDF_CACHE_PREFIX = 'clases-pdf-offline-';
 const APP_SHELL = [
   './',
   './index.html',
@@ -19,7 +20,9 @@ const APP_SHELL = [
   './favicon.png',
   './manifest.json',
   './plantilla1.pdf',
-  './plantilla2.pdf'
+  './plantilla2.pdf',
+  './vendor/pdfjs/pdf.min.js',
+  './vendor/pdfjs/pdf.worker.min.js'
 ];
 const ESTATICOS = /\.(css|js|png|jpe?g|webp|pdf|json|woff2)$/i;
 
@@ -31,7 +34,9 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys
+        .filter((k) => k !== CACHE_NAME && !k.startsWith(PDF_CACHE_PREFIX))
+        .map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
