@@ -144,6 +144,9 @@
           <button class="mode-tab" id="tabAI" data-mode="ai">
             <i data-lucide="sparkles" style="width:15px; height:15px;"></i> Crear con IA
           </button>
+          <button class="mode-tab" id="tabHTML" data-mode="html">
+            <i data-lucide="file-code" style="width:15px; height:15px;"></i> HTML → PDF
+          </button>
         </div>
 
         <!-- ===== MODO 1: Subir PDF manual ===== -->
@@ -241,6 +244,27 @@
               <span>📄 Generar PDF y Publicar</span>
             </button>
           </div>
+        </div>
+
+        <!-- ===== MODO 3: HTML -> PDF (conserva el diseño de clases.html) ===== -->
+        <div id="modeHTML" class="hidden">
+          <label class="drop" id="dropHtml">
+            <input type="file" id="aHtml" accept=".html,.htm" hidden>
+            <i data-lucide="file-code" style="width:38px; height:38px; color:#4da3ff;"></i>
+            <div class="dt">Sube tu archivo clases.html</div>
+            <div class="ds">o haz clic para seleccionar</div>
+            <div class="df">Se convierte a PDF en tu navegador, sin Termux ni instalar nada</div>
+          </label>
+          <div class="fname hidden" id="fnameHtml"></div>
+          <div class="form-group" id="grpMatHtml">
+            <select id="hMat"></select>
+          </div>
+          <div class="form-group">
+            <input type="text" id="hTit" placeholder="Título de la clase">
+          </div>
+          <button class="pub" id="htmlPubBtn">
+            <span>📄 Generar PDF y Publicar</span>
+          </button>
         </div>
 
         <div class="asec">📚 Clases publicadas</div>

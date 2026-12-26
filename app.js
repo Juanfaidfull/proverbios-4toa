@@ -665,7 +665,9 @@ $('cerrar-modal').onclick = () => {
 };
 
 // Panel de Administración
-$('aMat').innerHTML = M.map((m, i) => m.oculta ? '' : `<option value="${i}">${m.n}</option>`).join('');
+const opcionesMat = M.map((m, i) => m.oculta ? '' : `<option value="${i}">${m.n}</option>`).join('');
+$('aMat').innerHTML = opcionesMat;
+$('hMat').innerHTML = opcionesMat;
 
 /* ---------- Acceso al panel: teclado de PIN dibujado en pantalla ---------- */
 const PIN_HASH = '934124f34dbfe053431d2f10a60a3e0b8c99824d80c110b4bdd7620ebf011d79';
@@ -853,15 +855,111 @@ $('pubBtn').onclick = async () => {
    MODO "CREAR CON IA"
    ============================================================ */
 
-// Cambiar entre "Subir PDF" y "Crear con IA"
+// Cambiar entre "Subir PDF", "Crear con IA" y "HTML -> PDF"
 $('tabUpload').onclick = () => setModoAdmin('upload');
 $('tabAI').onclick = () => setModoAdmin('ai');
+$('tabHTML').onclick = () => setModoAdmin('html');
 function setModoAdmin(modo) {
   $('tabUpload').classList.toggle('on', modo === 'upload');
   $('tabAI').classList.toggle('on', modo === 'ai');
+  $('tabHTML').classList.toggle('on', modo === 'html');
   $('modeUpload').classList.toggle('hidden', modo !== 'upload');
   $('modeAI').classList.toggle('hidden', modo !== 'ai');
+  $('modeHTML').classList.toggle('hidden', modo !== 'html');
 }
+
+/* ============================================================
+   MODO "HTML -> PDF": convierte clases.html en el navegador,
+   conservando el diseño original sin WeasyPrint ni Termux.
+   ============================================================ */
+let htmlFile = null;
+
+async function asegurarConversorHtml() {
+  if (!window.html2canvas) {
+    await cargarScript('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+  }
+  if (!window.jspdf) {
+    await cargarScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js');
+  }
+}
+
+async function convertirHtmlAPdf(textoHtml) {
+  await asegurarConversorHtml();
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;left:-20000px;top:0;width:794px;height:1123px;border:0;background:#fff;';
+  document.body.appendChild(frame);
+  try {
+    await new Promise((res, rej) => {
+      frame.onload = res;
+      frame.onerror = () => rej(new Error('No se pudo renderizar el HTML'));
+      frame.srcdoc = textoHtml;
+    });
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error('No se pudo leer el HTML');
+    let paginas = [...doc.querySelectorAll('.page')];
+    if (!paginas.length) paginas = [doc.body];
+    const pdf = new window.jspdf.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    for (let i = 0; i < paginas.length; i++) {
+      const canvas = await window.html2canvas(paginas[i], {
+        scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false,
+      });
+      const img = canvas.toDataURL('image/jpeg', 0.94);
+      if (i > 0) pdf.addPage();
+      const h = Math.min(297, 210 * (canvas.height / canvas.width));
+      pdf.addImage(img, 'JPEG', 0, 0, 210, h);
+      if (h < 297) {
+        pdf.setFillColor(255, 255, 255);
+        pdf.rect(0, h, 210, 297 - h, 'F');
+      }
+    }
+    return pdf.output('blob');
+  } finally {
+    frame.remove();
+  }
+}
+
+function setHtmlFile(f) {
+  if (!f) return;
+  if (!(f.name || '').toLowerCase().endsWith('.html') && !(f.name || '').toLowerCase().endsWith('.htm')) {
+    toast('Selecciona un archivo .html');
+    return;
+  }
+  htmlFile = f;
+  $('fnameHtml').classList.remove('hidden');
+  $('fnameHtml').innerHTML = `<span>HTML</span> ${escHTML(f.name)} <span style="color:var(--text-muted); margin-left:auto">${(f.size / 1024).toFixed(0)} KB</span>`;
+}
+
+const dzHtml = $('dropHtml');
+dzHtml.addEventListener('dragover', e => { e.preventDefault(); dzHtml.classList.add('on'); });
+dzHtml.addEventListener('dragleave', () => dzHtml.classList.remove('on'));
+dzHtml.addEventListener('drop', e => { e.preventDefault(); dzHtml.classList.remove('on'); setHtmlFile(e.dataTransfer.files[0]); });
+$('aHtml').onchange = e => setHtmlFile(e.target.files[0]);
+
+$('htmlPubBtn').onclick = async () => {
+  const boton = $('htmlPubBtn');
+  const titulo = $('hTit').value.trim();
+  if (!htmlFile) { toast('Selecciona tu archivo HTML'); return; }
+  if (!titulo) { toast('Escribe un título'); return; }
+  const textoOriginal = '📄 Generar PDF y Publicar';
+  boton.disabled = true;
+  boton.querySelector('span').textContent = '⏳ Generando PDF...';
+  try {
+    const html = await htmlFile.text();
+    const blob = await convertirHtmlAPdf(html);
+    const ok = await publicarBlobComoClase(+$('hMat').value, titulo, blob, boton, textoOriginal);
+    if (ok) {
+      $('hTit').value = '';
+      $('aHtml').value = '';
+      htmlFile = null;
+      $('fnameHtml').classList.add('hidden');
+    }
+  } catch (e) {
+    toast('⚠️ No se pudo generar el PDF: ' + (e.message || ''));
+    boton.disabled = false;
+    boton.querySelector('span').textContent = textoOriginal;
+  }
+};
 
 // Cambiar entre "Pegar texto" y "Foto de apunte"
 let fuenteIA = 'text', imgFile = null;

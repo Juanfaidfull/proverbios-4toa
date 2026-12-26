@@ -684,7 +684,7 @@ body::before {
 /* Pestañas de modo (Subir PDF / Crear con IA) */
 .mode-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -697,13 +697,14 @@ body::before {
   color: var(--text-muted);
   border-radius: 12px;
   padding: 10px 8px;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
+  text-align: center;
 }
 
 .mode-tab.on {
